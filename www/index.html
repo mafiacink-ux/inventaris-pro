@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>INVENTARIS PRO - Pencatatan Kendaraan</title>
+    <!-- Tailwind CSS (Fallback styling juga tersedia di CSS murni untuk mode 100% offline) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        if (window.tailwind) {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+                        colors: {
+                            brandRed: '#dc2626',
+                            brandRedDark: '#b91c1c',
+                            brandYellow: '#facc15',
+                            brandYellowDark: '#eab308',
+                            brandNavy: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Base & Offline-Friendly Typography */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            background-color: #e5e7eb;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #0f172a;
+        }
+
+        /* Frame Aplikasi HP (Mobile-First, max 430px terpusat di desktop) */
+        .app-shell {
+            width: 100%;
+            max-width: 430px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background-color: #f8fafc;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+            position: relative;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glossy 3D Buttons */
+        .btn-glossy {
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), inset 0 2px 2px rgba(255, 255, 255, 0.45), inset 0 -3px 4px rgba(0, 0, 0, 0.16);
+        }
+        .btn-glossy::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 44%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.04) 100%);
+            pointer-events: none;
+        }
+        .btn-glossy:active { transform: scale(0.97); filter: brightness(0.94); }
+        .btn-glossy:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* Gradien Header */
+        .header-red { background: linear-gradient(135deg, #dc2626 0%, #b91c1c 60%, #991b1b 100%); }
+        .header-yellow { background: linear-gradient(135deg, #facc15 0%, #eab308 65%, #d97706 100%); }
+
+        /* Scrollbar Rapi */
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+
+        /* Mode Edit Highlight */
+        .editable-active input {
+            background-color: #fffbeb !important;
+            color: #0f172a !important;
+            cursor: text !important;
+        }
+
+        /* Validasi Plat Tidak Terdaftar (Merah) */
+        .plate-invalid {
+            color: #dc2626 !important;
+            border-color: #dc2626 !important;
+            background-color: #fef2f2 !important;
+        }
+
+        /* View Switching */
+        .view-section { display: none; animation: fadeIn 0.18s ease; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Toast Notification */
+        @keyframes toastSlideUp {
+            0% { transform: translate(-50%, 24px); opacity: 0; }
+            15% { transform: translate(-50%, 0); opacity: 1; }
+            85% { transform: translate(-50%, 0); opacity: 1; }
+            100% { transform: translate(-50%, 16px); opacity: 0; }
+        }
+        .toast-show { animation: toastSlideUp 2.8s ease forwards; }
+
+        /* Modal Backdrop */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(2px);
+            z-index: 60;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        /* Print Grid Layout (Seluruh Tabel Berdampingan dalam 1 Lebar) */
+        .print-sheets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 10px;
+        }
+
+        @media print {
+            body { background: #ffffff !important; }
+            .app-shell {
+                max-width: 100% !important;
+                width: 100% !important;
+                box-shadow: none !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+            }
+            .no-print { display: none !important; }
+            .view-section { display: none !important; }
+            #view-cetak { display: block !important; padding: 0 !important; }
+            .print-sheets-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 8px !important;
+            }
+            .print-table-header {
+                background-color: #bae6fd !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            table { border-collapse: collapse !important; width: 100% !important; }
+            th, td { border: 1px solid #0f172a !important; color: #000000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <!-- ==================== BANNER ATAS INVENTARIS PRO ==================== -->
+    <header id="appHeader" class="header-red relative pt-3.5 pb-7 px-4 text-white no-print shadow-md">
+        <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-bold bg-black/25 px-2.5 py-0.5 rounded-full tracking-wider uppercase">
+                Offline Ready • v2.0
+            </span>
+            <span id="headerSheetBadge" class="text-[11px] font-extrabold bg-[#facc15] text-[#1e3a8a] px-3 py-0.5 rounded-full shadow-sm">
+                Lembar 1 / 1
+            </span>
+        </div>
+
+        <div class="flex items-center gap-3 relative z-10">
+            <!-- Ilustrasi SVG Truk Box Putih -->
+            <div class="w-24 h-16 flex-shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 120 75" class="w-full h-full drop-shadow-md" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="6" y="14" width="66" height="40" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <line x1="18" y1="14" x2="18" y2="54" stroke="#e2e8f0" stroke-width="2"/>
+                    <line x1="30" y1="14" x2="30" y2="54" stroke="#e2e8f0" stroke-width="2"/>
+                    <line x1="42" y1="14" x2="42" y2="54" stroke="#e2e8f0" stroke-width="2"/>
+                    <line x1="54" y1="14" x2="54" y2="54" stroke="#e2e8f0" stroke-width="2"/>
+                    <line x1="6" y1="34" x2="72" y2="34" stroke="#e2e8f0" stroke-width="2"/>
+                    <rect x="8" y="54" width="98" height="6" rx="2" fill="#334155"/>
+                    <path d="M74 22H95C98 22 100 24 102 27L111 40C112 42 112 44 112 46V54H74V22Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <path d="M79 27H93L102 39H79V27Z" fill="#1e293b"/>
+                    <rect x="105" y="45" width="7" height="5" rx="1" fill="#fde047"/>
+                    <circle cx="24" cy="60" r="9" fill="#0f172a"/>
+                    <circle cx="24" cy="60" r="4" fill="#94a3b8"/>
+                    <circle cx="46" cy="60" r="9" fill="#0f172a"/>
+                    <circle cx="46" cy="60" r="4" fill="#94a3b8"/>
+                    <circle cx="94" cy="60" r="9" fill="#0f172a"/>
+                    <circle cx="94" cy="60" r="4" fill="#94a3b8"/>
+                </svg>
+            </div>
+            <!-- Garis Vertikal Pemisah -->
+            <div class="w-[3px] h-14 bg-white/90 rounded-full flex-shrink-0"></div>
+            <!-- Judul Aplikasi -->
+            <div class="flex flex-col leading-tight">
+                <h1 class="text-[23px] font-extrabold tracking-tight drop-shadow-sm">
+                    <span class="header-title-primary text-white">INVENTARIS</span>
+                    <span class="header-title-accent text-[#facc15]">PRO</span>
+                </h1>
+                <p class="header-subtitle text-sm italic font-semibold text-white/95 tracking-wide mt-0.5">
+                    Pencatatan Kendaraan
+                </p>
+            </div>
+        </div>
+
+        <!-- Wave Bawah -->
+        <svg class="absolute bottom-0 left-0 w-full h-5" viewBox="0 0 430 32" preserveAspectRatio="none">
+            <path d="M0,18 C110,36 220,0 430,20 L430,32 L0,32 Z" fill="rgba(255,255,255,0.35)"/>
+            <path d="M0,24 C130,8 290,36 430,14 L430,32 L0,32 Z" fill="#f8fafc"/>
+        </svg>
+    </header>
+
+    <!-- ==================== AREA KONTEN SPA ==================== -->
+    <main class="flex-1 px-3.5 pb-6 pt-2">
+
+        <!-- ========== 1. HALAMAN UTAMA (DASHBOARD) ========== -->
+        <section id="view-dashboard" class="view-section active space-y-2.5">
+            <!-- Badge Tanggal Aktif & Indeks Lembar -->
+            <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-green-500" id="dateStatusDot"></span>
+                    <span id="activeDateBadge" class="text-xs font-extrabold text-[#1e3a8a]">Tanggal: Belum diisi</span>
+                </div>
+                <span id="activeSheetBadge" class="text-[11px] font-extrabold bg-sky-100 text-sky-900 px-2.5 py-0.5 rounded-full">Lembar 1 / 1</span>
+            </div>
+
+            <!-- Tombol Waktu (Merah Besar) -->
+            <button onclick="openWaktuPage()" class="btn-glossy w-full bg-gradient-to-b from-[#ef4444] via-[#dc2626] to-[#b91c1c] text-white rounded-2xl py-3 px-4 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="3"/>
+                            <path d="M16 2v4M8 2v4M3 10h18"/>
+                            <circle cx="8" cy="14" r="1" fill="currentColor"/>
+                            <circle cx="12" cy="14" r="1" fill="currentColor"/>
+                            <circle cx="16" cy="14" r="1" fill="currentColor"/>
+                            <circle cx="8" cy="18" r="1" fill="currentColor"/>
+                            <circle cx="12" cy="18" r="1" fill="currentColor"/>
+                        </svg>
+                    </div>
+                    <div class="text-left">
+                        <div class="text-lg font-extrabold tracking-wide leading-tight">waktu</div>
+                        <div id="btnWaktuSubtext" class="text-[11px] font-medium text-red-100">Slot: 01:00 - 02:00</div>
+                    </div>
+                </div>
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <!-- Tombol Nomor Kendaraan (Kuning Besar) -->
+            <button onclick="navigateTo('view-input-plat')" class="btn-glossy w-full bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#eab308] text-[#1e3a8a] rounded-2xl py-3 px-4 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-10 h-10 bg-[#1e3a8a]/10 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                        </svg>
+                    </div>
+                    <div class="text-left">
+                        <div class="text-lg font-extrabold tracking-tight leading-tight">Nomor Kendaraan</div>
+                        <div class="text-[11px] font-semibold text-[#1e3a8a]/75">Input & Cek Master Plat</div>
+                    </div>
+                </div>
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <!-- Status Mode Edit / Kunci -->
+            <div id="editStatusBanner" class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-200/80 text-slate-700 text-xs font-bold">
+                <span class="flex items-center gap-1.5">
+                    <svg id="lockIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+                    </svg>
+                    <span id="editStatusText">Terkunci (Read-only)</span>
+                </span>
+                <span id="totalRowBadge" class="text-[11px] bg-white px-2 py-0.5 rounded-full text-slate-800 shadow-sm">0 / 10 Terisi</span>
+            </div>
+
+            <!-- Tabel Data Kendaraan (10 Baris default, Scrollable) -->
+            <div class="bg-white rounded-2xl border-2 border-slate-800 overflow-hidden shadow-md">
+                <div class="max-h-[310px] overflow-y-auto custom-scroll">
+                    <table id="vehicleTable" class="w-full text-sm border-collapse">
+                        <thead class="sticky top-0 z-10">
+                            <tr class="bg-[#bae6fd] text-slate-900 font-extrabold border-b border-slate-800">
+                                <th class="w-16 py-2 px-2 border-r border-slate-800 text-center">No</th>
+                                <th class="py-2 px-3 text-center">no plat kendaraan</th>
+                            </tr>
+                            <tr class="bg-[#bae6fd] text-slate-900 font-extrabold border-b-2 border-slate-800">
+                                <th class="py-1.5 px-2 border-r border-slate-800 text-center">waktu</th>
+                                <th id="tableTimeDisplay" class="py-1.5 px-3 text-center tracking-wider">01:00 - 02:00</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vehicleTableBody" class="divide-y divide-slate-800 font-bold text-slate-900">
+                            <!-- Dirender oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Baris Tombol Aksi 1 (Edit, Save, Cetak / PDF) -->
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="enableEditMode()" class="btn-glossy bg-gradient-to-b from-[#3b82f6] to-[#1d4ed8] text-white rounded-xl py-2.5 px-2 flex flex-col items-center justify-center gap-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                    <span class="text-xs font-extrabold">Edit</span>
+                </button>
+                <button onclick="saveAndLockTable()" class="btn-glossy bg-gradient-to-b from-[#f59e0b] to-[#d97706] text-white rounded-xl py-2.5 px-2 flex flex-col items-center justify-center gap-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span class="text-xs font-extrabold">Save</span>
+                </button>
+                <button onclick="navigateTo('view-cetak')" class="btn-glossy bg-gradient-to-b from-[#9333ea] to-[#6b21a8] text-white rounded-xl py-2.5 px-2 flex flex-col items-center justify-center gap-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <polyline points="6 9 6 2 18 2 18 9"/>
+                        <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+                        <rect x="6" y="14" width="12" height="8"/>
+                    </svg>
+                    <span class="text-[11px] font-extrabold leading-tight">Cetak / PDF</span>
+                </button>
+            </div>
+
+            <!-- Tombol View Lembar (Pink / Magenta) -->
+            <button onclick="navigateTo('view-lembar')" class="btn-glossy w-full bg-gradient-to-b from-[#ec4899] to-[#be185d] text-white rounded-2xl py-2.5 px-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="3"/>
+                        <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                    </svg>
+                    <span class="text-sm font-extrabold tracking-wide">Tombol View Lembar</span>
+                </div>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <!-- Tombol Laporan (Hijau) -->
+            <button onclick="navigateTo('view-laporan')" class="btn-glossy w-full bg-gradient-to-b from-[#22c55e] to-[#15803d] text-white rounded-2xl py-2.5 px-4 flex items-center justify-center gap-2.5">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="3" y="12" width="4" height="8" rx="1"/>
+                    <rect x="10" y="6" width="4" height="14" rx="1"/>
+                    <rect x="17" y="9" width="4" height="11" rx="1"/>
+                </svg>
+                <span class="text-sm font-extrabold tracking-wide">Laporan</span>
+            </button>
+
+            <!-- Baris Tombol Navigasi Lembar (2 Kolom Biru Muda) -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="btnPrevSheet" onclick="prevSheet()" class="btn-glossy bg-gradient-to-b from-[#38bdf8] to-[#0284c7] text-white rounded-xl py-2.5 px-3 text-sm font-extrabold flex items-center justify-center gap-1">
+                    sebelumnya
+                </button>
+                <button onclick="nextSheet()" class="btn-glossy bg-gradient-to-b from-[#38bdf8] to-[#0284c7] text-white rounded-xl py-2.5 px-3 text-sm font-extrabold flex items-center justify-center gap-1">
+                    Selanjutnya &gt;
+                </button>
+            </div>
+
+            <!-- Baris Tombol Bawah (3 Kolom: tanggal, NEW, folder) -->
+            <div class="grid grid-cols-3 gap-2 pt-0.5">
+                <button onclick="navigateTo('view-tanggal')" class="btn-glossy bg-gradient-to-b from-[#2563eb] to-[#1e3a8a] text-[#facc15] rounded-xl py-2.5 px-2 text-sm font-extrabold tracking-wide">
+                    tanggal
+                </button>
+                <button onclick="createNewDateFolder()" class="btn-glossy bg-gradient-to-b from-[#f97316] to-[#ea580c] text-white rounded-xl py-2.5 px-2 text-sm font-extrabold tracking-wider">
+                    NEW
+                </button>
+                <button onclick="navigateTo('view-folder')" class="btn-glossy bg-gradient-to-b from-[#7c3aed] to-[#5b21b6] text-[#facc15] rounded-xl py-2.5 px-2 text-sm font-extrabold tracking-wide">
+                    folder
+                </button>
+            </div>
+        </section>
+
+        <!-- ========== 2. HALAMAN PENGISIAN TANGGAL ========== -->
+        <section id="view-tanggal" class="view-section space-y-4">
+            <div class="bg-gradient-to-r from-[#2563eb] to-[#1e3a8a] text-white p-4 rounded-2xl shadow-md flex items-center gap-3.5">
+                <div class="w-12 h-12 bg-white/15 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <svg class="w-7 h-7 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-lg font-extrabold leading-tight">Pengisian Tanggal</h2>
+                    <p class="text-xs text-blue-100 mt-0.5">Tentukan tanggal pengerjaan sesi ini</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border-2 border-blue-200 shadow-sm space-y-4">
+                <div>
+                    <label for="inputTanggal" class="block text-sm font-extrabold text-[#1e3a8a] mb-2">Pilih Tanggal Pengerjaan</label>
+                    <input type="date" id="inputTanggal" class="w-full py-3 px-4 text-base font-extrabold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-[#2563eb] outline-none">
+                </div>
+                <button onclick="saveDate()" class="btn-glossy w-full bg-gradient-to-b from-[#2563eb] to-[#1e3a8a] text-[#facc15] rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    Simpan
+                </button>
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-slate-600 to-slate-800 text-white rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+        <!-- ========== 3. HALAMAN PENGISIAN WAKTU ========== -->
+        <section id="view-waktu" class="view-section space-y-4">
+            <div class="bg-gradient-to-r from-[#dc2626] to-[#b91c1c] text-white p-4 rounded-2xl shadow-md flex items-center gap-3.5">
+                <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center shadow-inner flex-shrink-0">
+                    <svg class="w-9 h-9 text-[#1e3a8a]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+                        <circle cx="17" cy="17" r="4" fill="#ffffff" stroke="#dc2626" stroke-width="2"/><path d="M17 15v2l1.5 1"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-extrabold leading-tight">Pengisian Jam</h2>
+                    <p class="text-xs italic text-red-100 mt-0.5">Masukkan waktu yang diperlukan.</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border-2 border-red-200 shadow-sm space-y-4">
+                <div>
+                    <label for="inputJamMulai" class="flex items-center gap-2 text-sm font-extrabold text-[#1e3a8a] mb-2">
+                        <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        Jam Mulai
+                    </label>
+                    <input type="time" id="inputJamMulai" value="01:00" class="w-full py-3 px-4 text-lg font-extrabold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-[#dc2626] outline-none">
+                </div>
+                <div>
+                    <label for="inputJamSelesai" class="flex items-center gap-2 text-sm font-extrabold text-[#1e3a8a] mb-2">
+                        <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                        Jam Selesai
+                    </label>
+                    <input type="time" id="inputJamSelesai" value="02:00" class="w-full py-3 px-4 text-lg font-extrabold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-[#dc2626] outline-none">
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="setQuickTime('01:00','02:00')" class="text-xs font-bold bg-red-50 text-red-700 border border-red-200 px-3 py-1.5 rounded-lg">01:00 - 02:00</button>
+                    <button onclick="setQuickTime('02:00','03:00')" class="text-xs font-bold bg-red-50 text-red-700 border border-red-200 px-3 py-1.5 rounded-lg">02:00 - 03:00</button>
+                    <button onclick="setQuickTime('07:00','15:00')" class="text-xs font-bold bg-red-50 text-red-700 border border-red-200 px-3 py-1.5 rounded-lg">07:00 - 15:00</button>
+                </div>
+                <button onclick="saveTime()" class="btn-glossy w-full bg-gradient-to-b from-[#ef4444] to-[#b91c1c] text-white rounded-full py-3.5 font-extrabold text-base flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    Simpan
+                </button>
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-[#dc2626] to-[#991b1b] text-white rounded-full py-3.5 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+        <!-- ========== 4. HALAMAN PENGISIAN NOMOR KENDARAAN ========== -->
+        <section id="view-input-plat" class="view-section space-y-3.5">
+            <!-- Banner Kuning-Oranye dengan Plat Contoh -->
+            <div class="bg-gradient-to-r from-[#facc15] to-[#eab308] p-3.5 rounded-2xl shadow-sm border border-yellow-500/40 flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-extrabold text-[#1e3a8a]">Nomor Kendaraan</h2>
+                    <p class="text-[11px] font-semibold text-[#1e3a8a]/80">Ketik untuk saran otomatis</p>
+                </div>
+                <div class="bg-white border-2 border-slate-900 rounded-lg px-3 py-1 shadow transform -rotate-2 font-extrabold text-sm tracking-widest text-slate-900">
+                    B 1234 KZ
+                </div>
+            </div>
+
+            <!-- Input Utama Nomor Kendaraan + Validasi Merah -->
+            <div class="bg-white p-3.5 rounded-2xl border-2 border-[#facc15] shadow-sm space-y-3">
+                <div id="plateInputWrapper" class="flex items-center gap-2 border-2 border-[#facc15] rounded-xl px-3 py-2 bg-yellow-50/40 transition-colors">
+                    <svg class="w-6 h-6 text-[#1e3a8a] flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4z"/>
+                    </svg>
+                    <input type="text" id="inputFullPlate" oninput="onPlateInputChange()" placeholder="Ketik Nomor / Kode Plat..." class="w-full bg-transparent font-extrabold text-base text-slate-900 uppercase outline-none placeholder:text-slate-400 placeholder:font-semibold placeholder:normal-case">
+                    <button onclick="clearPlateInput()" class="text-slate-400 hover:text-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Pesan Validasi Merah -->
+                <div id="plateWarningText" class="hidden text-[11px] font-bold text-[#dc2626] flex items-center gap-1.5 px-1">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm1 14h-2v-2h2v2zm0-4h-2V8h2v4z"/></svg>
+                    <span>Nomor kendaraan belum terdaftar di Table Plat Kendaraan.</span>
+                </div>
+
+                <!-- Saran Otomatis (Autocomplete) -->
+                <div class="rounded-xl border border-yellow-300 overflow-hidden">
+                    <div class="bg-[#facc15] px-3 py-1.5 text-xs font-extrabold text-[#1e3a8a]">
+                        Saran Data Master Plat:
+                    </div>
+                    <div id="suggestionList" class="divide-y divide-slate-100 max-h-36 overflow-y-auto custom-scroll bg-white">
+                        <!-- Dirender JS -->
+                    </div>
+                </div>
+
+                <!-- Tombol Simpan ke Tabel Data Kendaraan -->
+                <button onclick="savePlateToSheet()" class="btn-glossy w-full bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#1e3a8a] rounded-full py-3 px-4 font-extrabold text-base flex items-center justify-center gap-2.5">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4zm-5 16a3 3 0 110-6 3 3 0 010 6zm3-10H5V5h10v4z"/>
+                    </svg>
+                    Simpan
+                </button>
+            </div>
+
+            <!-- Tambah Master Plat Baru (Kolom 1 & Kolom 2) -->
+            <div class="bg-white p-3.5 rounded-2xl border-2 border-yellow-300 shadow-sm space-y-2.5">
+                <div class="text-xs font-extrabold text-[#1e3a8a]">Tambah ke Master Plat Baru:</div>
+                <div class="grid grid-cols-5 gap-2">
+                    <div class="col-span-2">
+                        <input type="text" id="inputNewKode" placeholder="Kolom 1: Kode (BK)" class="w-full border-2 border-[#facc15] rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase text-center outline-none focus:border-[#ea580c]">
+                    </div>
+                    <div class="col-span-3">
+                        <input type="text" id="inputNewNomor" placeholder="Kolom 2: Nomor (9999 XX)" class="w-full border-2 border-[#facc15] rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase text-center outline-none focus:border-[#ea580c]">
+                    </div>
+                </div>
+                <button onclick="addPlateToMaster()" class="btn-glossy w-full bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#1e3a8a] rounded-full py-2.5 px-4 font-extrabold text-sm flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    Tambah Plat Kendaraan
+                </button>
+            </div>
+
+            <!-- Tombol Table Plat Kendaraan & Kembali -->
+            <div class="space-y-2.5">
+                <button onclick="navigateTo('view-master-plat')" class="btn-glossy w-full bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#1e3a8a] rounded-full py-2.5 px-4 font-extrabold text-sm flex items-center justify-center gap-2.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>
+                    </svg>
+                    Table Plat Kendaraan
+                </button>
+                <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-[#eab308] to-[#ca8a04] text-[#1e3a8a] rounded-full py-3 px-4 font-extrabold text-base flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                    Kembali
+                </button>
+            </div>
+        </section>
+
+        <!-- ========== 5. HALAMAN DATA PLAT KENDARAAN (MASTER) ========== -->
+        <section id="view-master-plat" class="view-section space-y-3">
+            <!-- Kolom Pencarian -->
+            <div class="flex items-center bg-white border-2 border-[#facc15] rounded-2xl px-3 py-2 shadow-sm">
+                <svg class="w-5 h-5 text-[#1e3a8a] mr-2 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+                </svg>
+                <input type="text" id="searchMasterInput" oninput="renderMasterTable()" placeholder="Cari nomor plat atau kode..." class="w-full text-sm font-semibold text-slate-800 outline-none bg-transparent">
+            </div>
+
+            <!-- Status Edit Master -->
+            <div id="masterEditStatus" class="text-xs font-bold text-slate-700 bg-yellow-100 border border-yellow-300 px-3 py-1.5 rounded-xl flex justify-between items-center">
+                <span id="masterStatusLabel">Status: Terkunci (Read-only)</span>
+                <span id="masterTotalCount">0 Data</span>
+            </div>
+
+            <!-- Tabel Master: No | no plat kendaraan | kode -->
+            <div class="bg-white rounded-2xl border-2 border-slate-800 overflow-hidden shadow-md">
+                <div class="max-h-[360px] overflow-y-auto custom-scroll">
+                    <table class="w-full text-sm border-collapse">
+                        <thead class="sticky top-0 bg-[#facc15] text-[#1e3a8a] font-extrabold z-10 border-b-2 border-slate-800">
+                            <tr>
+                                <th class="py-2.5 px-2 text-center border-r border-slate-800 w-12">No</th>
+                                <th class="py-2.5 px-2 text-center border-r border-slate-800">no plat kendaraan</th>
+                                <th class="py-2.5 px-2 text-center w-20">kode</th>
+                            </tr>
+                        </thead>
+                        <tbody id="masterTableBody" class="divide-y divide-slate-800 font-bold text-slate-900">
+                            <!-- Dirender JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tombol Edit & Simpan (Kuning) -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="enableMasterEdit()" class="btn-glossy bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#1e3a8a] rounded-xl py-2.5 font-extrabold text-base">
+                    Edit
+                </button>
+                <button onclick="saveMasterEdit()" class="btn-glossy bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#1e3a8a] rounded-xl py-2.5 font-extrabold text-base flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4zm-5 16a3 3 0 110-6 3 3 0 010 6zm3-10H5V5h10v4z"/></svg>
+                    Simpan
+                </button>
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-[#eab308] to-[#ca8a04] text-[#1e3a8a] rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+        <!-- ========== 6. HALAMAN FOLDER DATA (ARSIP PER TANGGAL) ========== -->
+        <section id="view-folder" class="view-section space-y-3.5">
+            <div class="bg-gradient-to-r from-[#7c3aed] to-[#5b21b6] text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold leading-tight">Folder Data</h2>
+                    <p class="text-xs text-purple-100 mt-0.5">Arsip pengerjaan per tanggal</p>
+                </div>
+                <svg class="w-9 h-9 text-[#facc15]" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                </svg>
+            </div>
+
+            <div id="folderListContainer" class="space-y-2.5">
+                <!-- Dirender JS -->
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-slate-600 to-slate-800 text-white rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+        <!-- ========== 7. HALAMAN VIEW LEMBAR (ZOOMABLE) ========== -->
+        <section id="view-lembar" class="view-section space-y-3">
+            <div class="bg-gradient-to-r from-[#ec4899] to-[#be185d] text-white p-3.5 rounded-2xl shadow-md flex items-center justify-between">
+                <div>
+                    <h2 id="viewLembarTitle" class="text-base font-extrabold leading-tight">View Lembar #1</h2>
+                    <p id="viewLembarSubtitle" class="text-[11px] text-pink-100">Seluruh baris data kendaraan</p>
+                </div>
+                <span id="zoomLevelBadge" class="text-xs font-extrabold bg-white/20 px-2.5 py-1 rounded-full">100%</span>
+            </div>
+
+            <!-- Kontrol Zoom -->
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="changeZoom(-0.15)" class="btn-glossy bg-slate-800 text-white rounded-xl py-2 text-xs font-extrabold">Zoom Out (-)</button>
+                <button onclick="resetZoom()" class="btn-glossy bg-slate-200 text-slate-900 rounded-xl py-2 text-xs font-extrabold">Reset (100%)</button>
+                <button onclick="changeZoom(0.15)" class="btn-glossy bg-slate-800 text-white rounded-xl py-2 text-xs font-extrabold">Zoom In (+)</button>
+            </div>
+
+            <!-- Area Lembar yang bisa di-zoom -->
+            <div class="bg-white rounded-2xl border-2 border-slate-300 p-3 overflow-auto custom-scroll max-h-[430px]">
+                <div id="zoomableSheetContainer" style="transform: scale(1); transform-origin: top left; transition: transform 0.15s ease;">
+                    <table class="w-full text-sm border-collapse border-2 border-slate-900">
+                        <thead>
+                            <tr class="bg-[#bae6fd] font-extrabold border-b border-slate-900">
+                                <th class="py-1.5 px-2 border-r border-slate-900 w-14 text-center">No</th>
+                                <th class="py-1.5 px-3 text-center">no plat kendaraan</th>
+                            </tr>
+                            <tr class="bg-[#bae6fd] font-extrabold border-b-2 border-slate-900">
+                                <th class="py-1 px-2 border-r border-slate-900 text-center">waktu</th>
+                                <th id="zoomTableTime" class="py-1 px-3 text-center">-</th>
+                            </tr>
+                        </thead>
+                        <tbody id="zoomTableBody" class="divide-y divide-slate-800 font-bold text-center">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-[#ec4899] to-[#be185d] text-white rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+        <!-- ========== 8. HALAMAN CETAK / PDF (SELURUH LEMBAR 1 HALAMAN) ========== -->
+        <section id="view-cetak" class="view-section space-y-3.5">
+            <div class="bg-white rounded-2xl border-2 border-slate-800 p-4 shadow-sm">
+                <div class="border-b-2 border-slate-900 pb-2 mb-3">
+                    <h2 class="text-base font-extrabold text-slate-900" id="printDateHeading">Tanggal : Belum diisi</h2>
+                    <p class="text-[11px] font-semibold text-slate-600">INVENTARIS PRO — Rekap Seluruh Tabel Pengerjaan</p>
+                </div>
+                <div id="printSheetsGrid" class="print-sheets-grid">
+                    <!-- Seluruh tabel lembar kerja disusun berdampingan oleh JS -->
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 no-print">
+                <button onclick="navigateTo('view-dashboard')" class="btn-glossy bg-gradient-to-b from-slate-600 to-slate-800 text-white rounded-xl py-3 font-extrabold text-sm flex items-center justify-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                    Kembali
+                </button>
+                <button onclick="window.print()" class="btn-glossy bg-gradient-to-b from-[#9333ea] to-[#6b21a8] text-white rounded-xl py-3 font-extrabold text-sm flex items-center justify-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <polyline points="6 9 6 2 18 2 18 9"/>
+                        <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+                        <rect x="6" y="14" width="12" height="8"/>
+                    </svg>
+                    Cetak / Simpan PDF
+                </button>
+            </div>
+        </section>
+
+        <!-- ========== 9. HALAMAN LAPORAN ========== -->
+        <section id="view-laporan" class="view-section space-y-4">
+            <div class="bg-gradient-to-r from-[#22c55e] to-[#15803d] text-white p-4 rounded-2xl shadow-md">
+                <h2 class="text-lg font-extrabold leading-tight">Laporan Kendaraan Masuk</h2>
+                <p id="reportDateSubtitle" class="text-xs text-green-100 mt-0.5">Tanggal: -</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white border-2 border-green-500 rounded-2xl p-3.5 shadow-sm">
+                    <div class="text-[11px] font-bold text-slate-500">Total Lembar Waktu</div>
+                    <div id="repTotalSheets" class="text-3xl font-extrabold text-green-700 mt-1">0</div>
+                </div>
+                <div class="bg-white border-2 border-blue-600 rounded-2xl p-3.5 shadow-sm">
+                    <div class="text-[11px] font-bold text-slate-500">Total Kendaraan</div>
+                    <div id="repTotalVehicles" class="text-3xl font-extrabold text-[#1e3a8a] mt-1">0</div>
+                </div>
+            </div>
+
+            <!-- Grafik Batang HTML/CSS (100% Offline) -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-800 mb-3">Grafik Jumlah Kendaraan per Waktu</h3>
+                <div id="reportBarChart" class="space-y-3">
+                    <!-- Dirender JS -->
+                </div>
+            </div>
+
+            <button onclick="navigateTo('view-dashboard')" class="btn-glossy w-full bg-gradient-to-b from-[#22c55e] to-[#15803d] text-white rounded-full py-3 font-extrabold text-base flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path d="M19 12H5m7 7l-7-7 7-7"/></svg>
+                Kembali
+            </button>
+        </section>
+
+    </main>
+</div>
+
+<!-- ==================== MODAL KONFIRMASI HAPUS FOLDER (Pengganti confirm()) ==================== -->
+<div id="deleteFolderModal" class="modal-backdrop no-print">
+    <div class="bg-white w-full max-w-[340px] rounded-2xl overflow-hidden shadow-2xl">
+        <div class="bg-[#dc2626] text-white px-4 py-3 font-extrabold text-base">Hapus Folder Data?</div>
+        <div class="p-4 space-y-4">
+            <p id="deleteFolderText" class="text-sm text-slate-700 font-semibold">Yakin ingin menghapus arsip tanggal ini?</p>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteFolderModal()" class="flex-1 bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-sm">Batal</button>
+                <button onclick="confirmDeleteFolder()" class="flex-1 bg-[#dc2626] text-white font-bold py-2.5 rounded-xl text-sm">Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TOAST NOTIFICATION ==================== -->
+<div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] pointer-events-none hidden no-print">
+    <div id="toastMessage" class="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap">
+        Notifikasi
+    </div>
+</div>
+
+<script>
+    // ==================== STATE & LOCALSTORAGE ====================
+    const STORAGE_KEY = 'inventaris_pro_v2_offline';
+
+    const DEFAULT_DATA = {
+        activeFolderId: 'folder-2026-12-12',
+        activeSheetIndex: 0,
+        folders: [
+            {
+                id: 'folder-2026-12-12',
+                date: '2026-12-12',
+                sheets: [
+                    {
+                        id: 1,
+                        waktuStart: '01:00',
+                        waktuEnd: '02:00',
+                        rows: [
+                            'BK7299KW', 'BK8301LN', 'BK6712KK', 'BK5577LL', 'BK9088KM',
+                            '', '', '', '', ''
+                        ]
+                    },
+                    {
+                        id: 2,
+                        waktuStart: '02:00',
+                        waktuEnd: '03:00',
+                        rows: [
+                            'B1234KZ', '', '', '', '', '', '', '', '', ''
+                        ]
+                    }
+                ]
+            }
+        ],
+        masterPlates: [
+            { kode: 'BK', nomor: '7299 KW' },
+            { kode: 'BK', nomor: '8301 LN' },
+            { kode: 'BK', nomor: '6712 KK' },
+            { kode: 'BK', nomor: '5577 LL' },
+            { kode: 'BK', nomor: '9088 KM' },
+            { kode: 'B',  nomor: '1234 KZ' }
+        ]
+    };
+
+    let appState = loadAppState();
+    let isTableEditMode = false;
+    let isMasterEditMode = false;
+    let currentZoom = 1;
+    let folderIdToDelete = null;
+
+    function loadAppState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+            const parsed = JSON.parse(raw);
+            if (!parsed.folders || !parsed.folders.length) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+            return parsed;
+        } catch (err) {
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+    }
+
+    function saveAppState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (err) {
+            showToast('Gagal menyimpan data lokal.', 'danger');
+        }
+    }
+
+    function getActiveFolder() {
+        let f = appState.folders.find(x => x.id === appState.activeFolderId);
+        if (!f) {
+            f = appState.folders[0];
+            appState.activeFolderId = f.id;
+            appState.activeSheetIndex = 0;
+        }
+        return f;
+    }
+
+    function getActiveSheet() {
+        const folder = getActiveFolder();
+        if (!folder.sheets[appState.activeSheetIndex]) {
+            appState.activeSheetIndex = 0;
+        }
+        return folder.sheets[appState.activeSheetIndex];
+    }
+
+    // ==================== HELPER FORMAT ====================
+    function formatTanggalID(isoDate) {
+        if (!isoDate) return 'Belum diisi';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        const bulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const m = parseInt(parts[1], 10) - 1;
+        return `${parseInt(parts[2], 10)} ${bulan[m] || parts[1]} ${parts[0]}`;
+    }
+
+    function normalizePlate(str) {
+        return String(str || '').toUpperCase().replace(/\s+/g, '');
+    }
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+    }
+
+    // ==================== TOAST NOTIFICATION ====================
+    let toastTimer = null;
+    function showToast(msg, type = 'dark') {
+        const container = document.getElementById('toastContainer');
+        const box = document.getElementById('toastMessage');
+        box.textContent = msg;
+        const styles = {
+            dark: 'bg-slate-900 text-white',
+            success: 'bg-green-600 text-white',
+            warning: 'bg-amber-500 text-white',
+            danger: 'bg-[#dc2626] text-white',
+            info: 'bg-[#2563eb] text-white'
+        };
+        box.className = `${styles[type] || styles.dark} text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap`;
+        container.classList.remove('hidden', 'toast-show');
+        void container.offsetWidth;
+        container.classList.add('toast-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            container.classList.add('hidden');
+            container.classList.remove('toast-show');
+        }, 2800);
+    }
+
+    // ==================== NAVIGASI SPA ====================
+    function navigateTo(viewId) {
+        if (isTableEditMode && viewId !== 'view-dashboard') {
+            saveAndLockTable(true);
+        }
+
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+
+        const header = document.getElementById('appHeader');
+        const titlePrimary = header.querySelector('.header-title-primary');
+        const titleAccent = header.querySelector('.header-title-accent');
+        const subtitle = header.querySelector('.header-subtitle');
+
+        if (viewId === 'view-input-plat' || viewId === 'view-master-plat') {
+            header.classList.remove('header-red');
+            header.classList.add('header-yellow');
+            titlePrimary.classList.replace('text-white', 'text-[#1e3a8a]');
+            titleAccent.classList.replace('text-[#facc15]', 'text-blue-700');
+            subtitle.classList.replace('text-white/95', 'text-[#1e3a8a]/90');
+        } else {
+            header.classList.remove('header-yellow');
+            header.classList.add('header-red');
+            titlePrimary.classList.replace('text-[#1e3a8a]', 'text-white');
+            titleAccent.classList.replace('text-blue-700', 'text-[#facc15]');
+            subtitle.classList.replace('text-[#1e3a8a]/90', 'text-white/95');
+        }
+
+        if (viewId === 'view-dashboard') renderDashboard();
+        if (viewId === 'view-tanggal') loadTanggalForm();
+        if (viewId === 'view-waktu') loadWaktuForm();
+        if (viewId === 'view-input-plat') { renderSuggestions(''); onPlateInputChange(); }
+        if (viewId === 'view-master-plat') renderMasterTable();
+        if (viewId === 'view-folder') renderFolderList();
+        if (viewId === 'view-lembar') renderViewLembar();
+        if (viewId === 'view-cetak') renderCetakPage();
+        if (viewId === 'view-laporan') renderLaporanPage();
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== 1. DASHBOARD ====================
+    function renderDashboard() {
+        const folder = getActiveFolder();
+        const sheet = getActiveSheet();
+        const totalSheets = folder.sheets.length;
+        const sheetText = `Lembar ${appState.activeSheetIndex + 1} / ${totalSheets}`;
+
+        document.getElementById('headerSheetBadge').textContent = sheetText;
+        document.getElementById('activeSheetBadge').textContent = sheetText;
+
+        const hasDate = Boolean(folder.date);
+        document.getElementById('activeDateBadge').textContent = `Tanggal: ${formatTanggalID(folder.date)}`;
+        document.getElementById('dateStatusDot').className = hasDate ? 'w-2.5 h-2.5 rounded-full bg-green-500' : 'w-2.5 h-2.5 rounded-full bg-red-500';
+
+        const timeLabel = (sheet.waktuStart && sheet.waktuEnd) ? `${sheet.waktuStart} - ${sheet.waktuEnd}` : '-';
+        document.getElementById('tableTimeDisplay').textContent = timeLabel;
+        document.getElementById('btnWaktuSubtext').textContent = `Slot: ${timeLabel}`;
+
+        document.getElementById('btnPrevSheet').disabled = appState.activeSheetIndex === 0;
+
+        const filledCount = sheet.rows.filter(r => r && r.trim() !== '').length;
+        document.getElementById('totalRowBadge').textContent = `${filledCount} / ${sheet.rows.length} Terisi`;
+
+        const tbody = document.getElementById('vehicleTableBody');
+        tbody.innerHTML = sheet.rows.map((plate, idx) => `
+            <tr class="${isTableEditMode ? 'editable-active bg-yellow-50' : 'hover:bg-slate-50'}">
+                <td class="py-2 px-2 border-r border-slate-800 text-center bg-slate-50/70">${idx + 1}</td>
+                <td class="p-0">
+                    <input
+                        type="text"
+                        data-row="${idx}"
+                        value="${escapeHtml(plate)}"
+                        ${isTableEditMode ? '' : 'readonly'}
+                        placeholder="${isTableEditMode ? 'Ketik no plat...' : ''}"
+                        oninput="this.value = this.value.toUpperCase()"
+                        class="w-full py-2 px-3 bg-transparent font-bold text-slate-900 tracking-wide outline-none"
+                    >
+                </td>
+            </tr>
+        `).join('');
+
+        updateEditStatusUI();
+    }
+
+    function updateEditStatusUI() {
+        const banner = document.getElementById('editStatusBanner');
+        const label = document.getElementById('editStatusText');
+        const icon = document.getElementById('lockIcon');
+        if (isTableEditMode) {
+            banner.className = 'flex items-center justify-between px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-900 text-xs font-bold';
+            label.textContent = 'Mode Edit Aktif';
+            icon.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 019.9-1"/>';
+        } else {
+            banner.className = 'flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-200/80 text-slate-700 text-xs font-bold';
+            label.textContent = 'Terkunci (Read-only)';
+            icon.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>';
+        }
+    }
+
+    function enableEditMode() {
+        isTableEditMode = true;
+        renderDashboard();
+        showToast('Mode Edit aktif! Silakan ubah isi tabel.', 'info');
+    }
+
+    function saveAndLockTable(silent = false) {
+        const sheet = getActiveSheet();
+        const inputs = document.querySelectorAll('#vehicleTableBody input');
+        if (inputs.length > 0) {
+            inputs.forEach((inp, i) => {
+                sheet.rows[i] = inp.value.trim().toUpperCase();
+            });
+        }
+        isTableEditMode = false;
+        saveAppState();
+        renderDashboard();
+        if (!silent) showToast('Perubahan disimpan & tabel dikunci!', 'success');
+    }
+
+    // Validasi wajib isi tanggal sebelum masuk halaman Waktu
+    function openWaktuPage() {
+        const folder = getActiveFolder();
+        if (!folder.date) {
+            showToast('Data tanggal harus diisi terlebih dahulu!', 'danger');
+            return;
+        }
+        navigateTo('view-waktu');
+    }
+
+    function prevSheet() {
+        if (isTableEditMode) saveAndLockTable(true);
+        if (appState.activeSheetIndex > 0) {
+            appState.activeSheetIndex--;
+            saveAppState();
+            renderDashboard();
+            showToast(`Membuka Lembar ${appState.activeSheetIndex + 1}`, 'info');
+        }
+    }
+
+    function nextSheet() {
+        if (isTableEditMode) saveAndLockTable(true);
+        const folder = getActiveFolder();
+        saveAppState();
+        if (appState.activeSheetIndex < folder.sheets.length - 1) {
+            appState.activeSheetIndex++;
+            saveAppState();
+            renderDashboard();
+            showToast(`Membuka Lembar ${appState.activeSheetIndex + 1}`, 'info');
+        } else {
+            const newId = folder.sheets.length + 1;
+            folder.sheets.push({
+                id: newId,
+                waktuStart: '',
+                waktuEnd: '',
+                rows: ['', '', '', '', '', '', '', '', '', '']
+            });
+            appState.activeSheetIndex = folder.sheets.length - 1;
+            saveAppState();
+            renderDashboard();
+            showToast(`Lembar ${newId} baru dibuat & lembar sebelumnya tersimpan.`, 'success');
+        }
+    }
+
+    // Tombol NEW: simpan sesi saat ini ke folder, lalu buat sesi tanggal baru kosong
+    function createNewDateFolder() {
+        if (isTableEditMode) saveAndLockTable(true);
+        saveAppState();
+        const newFolderId = 'folder-' + Date.now();
+        appState.folders.unshift({
+            id: newFolderId,
+            date: '',
+            sheets: [
+                {
+                    id: 1,
+                    waktuStart: '01:00',
+                    waktuEnd: '02:00',
+                    rows: ['', '', '', '', '', '', '', '', '', '']
+                }
+            ]
+        });
+        appState.activeFolderId = newFolderId;
+        appState.activeSheetIndex = 0;
+        saveAppState();
+        renderDashboard();
+        showToast('Sesi sebelumnya tersimpan di Folder! Silakan isi tanggal baru.', 'success');
+    }
+
+    // ==================== 2. PENGISIAN TANGGAL ====================
+    function loadTanggalForm() {
+        document.getElementById('inputTanggal').value = getActiveFolder().date || '';
+    }
+
+    function saveDate() {
+        const val = document.getElementById('inputTanggal').value;
+        if (!val) {
+            showToast('Pilih tanggal pengerjaan terlebih dahulu!', 'warning');
+            return;
+        }
+        getActiveFolder().date = val;
+        saveAppState();
+        showToast(`Tanggal disimpan: ${formatTanggalID(val)}`, 'success');
+        navigateTo('view-dashboard');
+    }
+
+    // ==================== 3. PENGISIAN WAKTU ====================
+    function loadWaktuForm() {
+        const sheet = getActiveSheet();
+        document.getElementById('inputJamMulai').value = sheet.waktuStart || '01:00';
+        document.getElementById('inputJamSelesai').value = sheet.waktuEnd || '02:00';
+    }
+
+    function setQuickTime(s, e) {
+        document.getElementById('inputJamMulai').value = s;
+        document.getElementById('inputJamSelesai').value = e;
+    }
+
+    function saveTime() {
+        const s = document.getElementById('inputJamMulai').value;
+        const e = document.getElementById('inputJamSelesai').value;
+        if (!s || !e) {
+            showToast('Harap isi Jam Mulai dan Jam Selesai!', 'warning');
+            return;
+        }
+        const sheet = getActiveSheet();
+        sheet.waktuStart = s;
+        sheet.waktuEnd = e;
+        saveAppState();
+        showToast(`Waktu diperbarui: ${s} - ${e}`, 'success');
+        navigateTo('view-dashboard');
+    }
+
+    // ==================== 4. INPUT NOMOR KENDARAAN ====================
+    function isPlateRegistered(rawPlate) {
+        const target = normalizePlate(rawPlate);
+        if (!target) return true;
+        return appState.masterPlates.some(p => normalizePlate(`${p.kode}${p.nomor}`) === target);
+    }
+
+    function onPlateInputChange() {
+        const input = document.getElementById('inputFullPlate');
+        const wrapper = document.getElementById('plateInputWrapper');
+        const warn = document.getElementById('plateWarningText');
+        const val = input.value.trim().toUpperCase();
+
+        renderSuggestions(val);
+
+        if (val && !isPlateRegistered(val)) {
+            wrapper.classList.add('plate-invalid');
+            input.classList.add('text-[#dc2626]');
+            warn.classList.remove('hidden');
+        } else {
+            wrapper.classList.remove('plate-invalid');
+            input.classList.remove('text-[#dc2626]');
+            warn.classList.add('hidden');
+        }
+    }
+
+    function clearPlateInput() {
+        document.getElementById('inputFullPlate').value = '';
+        onPlateInputChange();
+        document.getElementById('inputFullPlate').focus();
+    }
+
+    function renderSuggestions(keyword = '') {
+        const q = normalizePlate(keyword);
+        const list = document.getElementById('suggestionList');
+        const matches = appState.masterPlates.filter(p => {
+            if (!q) return true;
+            return normalizePlate(`${p.kode}${p.nomor}`).includes(q);
+        });
+
+        if (matches.length === 0) {
+            list.innerHTML = `<div class="px-3 py-2.5 text-xs font-semibold text-red-500 text-center">Tidak ditemukan di Master Plat</div>`;
+            return;
+        }
+
+        list.innerHTML = matches.map(p => {
+            const full = `${p.kode} ${p.nomor}`.trim();
+            return `
+                <button onclick="selectSuggestion('${escapeHtml(full)}')" class="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-yellow-50 text-left">
+                    <svg class="w-4 h-4 text-[#1e3a8a] flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4z"/>
+                    </svg>
+                    <span class="font-extrabold text-sm text-slate-900">${escapeHtml(full)}</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    function selectSuggestion(fullPlate) {
+        document.getElementById('inputFullPlate').value = fullPlate;
+        onPlateInputChange();
+    }
+
+    function savePlateToSheet() {
+        const raw = document.getElementById('inputFullPlate').value.trim().toUpperCase();
+        if (!raw) {
+            showToast('Ketik atau pilih nomor kendaraan dulu!', 'warning');
+            return;
+        }
+        const cleaned = normalizePlate(raw);
+        const sheet = getActiveSheet();
+        const emptyIdx = sheet.rows.findIndex(r => !r || r.trim() === '');
+        if (emptyIdx !== -1) {
+            sheet.rows[emptyIdx] = cleaned;
+        } else {
+            sheet.rows.push(cleaned);
+        }
+        saveAppState();
+        document.getElementById('inputFullPlate').value = '';
+        showToast(`Plat ${cleaned} masuk ke tabel!`, 'success');
+        navigateTo('view-dashboard');
+    }
+
+    function addPlateToMaster() {
+        const kode = document.getElementById('inputNewKode').value.trim().toUpperCase();
+        const nomor = document.getElementById('inputNewNomor').value.trim().toUpperCase();
+        if (!kode || !nomor) {
+            showToast('Isi Kolom 1 (Kode) dan Kolom 2 (Nomor)!', 'warning');
+            return;
+        }
+        appState.masterPlates.unshift({ kode, nomor });
+        saveAppState();
+        document.getElementById('inputNewKode').value = '';
+        document.getElementById('inputNewNomor').value = '';
+        onPlateInputChange();
+        showToast(`Master plat ${kode} ${nomor} ditambahkan!`, 'success');
+    }
+
+    // ==================== 5. MASTER TABLE PLAT ====================
+    function renderMasterTable() {
+        const q = normalizePlate(document.getElementById('searchMasterInput').value);
+        const tbody = document.getElementById('masterTableBody');
+        const rows = appState.masterPlates
+            .map((item, idx) => ({ ...item, idx }))
+            .filter(item => !q || normalizePlate(`${item.kode}${item.nomor}`).includes(q));
+
+        document.getElementById('masterStatusLabel').textContent = isMasterEditMode ? 'Status: Mode Edit Aktif' : 'Status: Terkunci (Read-only)';
+        document.getElementById('masterTotalCount').textContent = `${rows.length} Data`;
+
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" class="py-5 text-center text-xs text-slate-400">Tidak ada data</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map((item, displayNo) => `
+            <tr class="${isMasterEditMode ? 'editable-active bg-yellow-50' : ''}">
+                <td class="py-2 px-2 text-center border-r border-slate-800">${displayNo + 1}</td>
+                <td class="p-0 border-r border-slate-800">
+                    <input type="text" data-master-idx="${item.idx}" data-field="nomor" value="${escapeHtml(item.nomor)}" ${isMasterEditMode ? '' : 'readonly'} oninput="this.value=this.value.toUpperCase()" class="w-full py-2 px-2 bg-transparent font-bold text-center outline-none">
+                </td>
+                <td class="p-0">
+                    <input type="text" data-master-idx="${item.idx}" data-field="kode" value="${escapeHtml(item.kode)}" ${isMasterEditMode ? '' : 'readonly'} oninput="this.value=this.value.toUpperCase()" class="w-full py-2 px-2 bg-transparent font-bold text-center outline-none">
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function enableMasterEdit() {
+        isMasterEditMode = true;
+        renderMasterTable();
+        showToast('Mode Edit Master Plat aktif!', 'info');
+    }
+
+    function saveMasterEdit() {
+        document.querySelectorAll('#masterTableBody input').forEach(inp => {
+            const idx = parseInt(inp.dataset.masterIdx, 10);
+            const field = inp.dataset.field;
+            if (appState.masterPlates[idx]) {
+                appState.masterPlates[idx][field] = inp.value.trim().toUpperCase();
+            }
+        });
+        isMasterEditMode = false;
+        saveAppState();
+        renderMasterTable();
+        showToast('Master Plat berhasil disimpan & dikunci!', 'success');
+    }
+
+    // ==================== 6. FOLDER DATA ====================
+    function renderFolderList() {
+        const container = document.getElementById('folderListContainer');
+        if (appState.folders.length === 0) {
+            container.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-sm text-slate-500 font-semibold border border-slate-200">Belum ada arsip folder.</div>`;
+            return;
+        }
+        container.innerHTML = appState.folders.map(f => {
+            const totalUnits = f.sheets.reduce((sum, s) => sum + s.rows.filter(r => r && r.trim() !== '').length, 0);
+            const isActive = f.id === appState.activeFolderId;
+            return `
+                <div class="bg-white rounded-2xl border-2 ${isActive ? 'border-[#7c3aed] bg-purple-50/40' : 'border-slate-200'} p-3.5 shadow-sm flex items-center justify-between gap-2">
+                    <button onclick="openFolder('${f.id}')" class="flex-1 text-left">
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-sm text-slate-900">${formatTanggalID(f.date)}</span>
+                            ${isActive ? '<span class="text-[10px] font-extrabold bg-[#7c3aed] text-white px-2 py-0.5 rounded-full">Aktif</span>' : ''}
+                        </div>
+                        <div class="text-xs font-semibold text-slate-500 mt-0.5">${f.sheets.length} Lembar Waktu • ${totalUnits} Kendaraan</div>
+                    </button>
+                    <button onclick="askDeleteFolder('${f.id}', '${escapeHtml(formatTanggalID(f.date))}')" class="w-9 h-9 rounded-xl bg-red-100 text-[#dc2626] flex items-center justify-center hover:bg-red-200 flex-shrink-0" title="Hapus Folder">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2"/></svg>
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openFolder(folderId) {
+        appState.activeFolderId = folderId;
+        appState.activeSheetIndex = 0;
+        saveAppState();
+        navigateTo('view-dashboard');
+        showToast(`Folder ${formatTanggalID(getActiveFolder().date)} dibuka.`, 'success');
+    }
+
+    function askDeleteFolder(folderId, label) {
+        if (appState.folders.length <= 1) {
+            showToast('Minimal harus ada 1 folder sesi.', 'warning');
+            return;
+        }
+        folderIdToDelete = folderId;
+        document.getElementById('deleteFolderText').textContent = `Yakin ingin menghapus arsip "${label}"?`;
+        document.getElementById('deleteFolderModal').classList.add('open');
+    }
+
+    function closeDeleteFolderModal() {
+        folderIdToDelete = null;
+        document.getElementById('deleteFolderModal').classList.remove('open');
+    }
+
+    function confirmDeleteFolder() {
+        if (!folderIdToDelete) return;
+        appState.folders = appState.folders.filter(f => f.id !== folderIdToDelete);
+        if (appState.activeFolderId === folderIdToDelete) {
+            appState.activeFolderId = appState.folders[0].id;
+            appState.activeSheetIndex = 0;
+        }
+        saveAppState();
+        closeDeleteFolderModal();
+        renderFolderList();
+        showToast('Folder arsip telah dihapus.', 'danger');
+    }
+
+    // ==================== 7. VIEW LEMBAR (ZOOMABLE) ====================
+    function renderViewLembar() {
+        const sheet = getActiveSheet();
+        const timeStr = (sheet.waktuStart && sheet.waktuEnd) ? `${sheet.waktuStart} - ${sheet.waktuEnd}` : '-';
+        document.getElementById('viewLembarTitle').textContent = `View Lembar #${appState.activeSheetIndex + 1}`;
+        document.getElementById('viewLembarSubtitle').textContent = `${formatTanggalID(getActiveFolder().date)} • ${sheet.rows.length} baris`;
+        document.getElementById('zoomTableTime').textContent = timeStr;
+        document.getElementById('zoomTableBody').innerHTML = sheet.rows.map((p, i) => `
+            <tr>
+                <td class="py-1.5 border-r border-slate-800">${i + 1}</td>
+                <td class="py-1.5">${escapeHtml(p) || '-'}</td>
+            </tr>
+        `).join('');
+        resetZoom();
+    }
+
+    function changeZoom(delta) {
+        currentZoom = Math.min(2.0, Math.max(0.55, +(currentZoom + delta).toFixed(2)));
+        applyZoom();
+    }
+
+    function resetZoom() {
+        currentZoom = 1;
+        applyZoom();
+    }
+
+    function applyZoom() {
+        document.getElementById('zoomableSheetContainer').style.transform = `scale(${currentZoom})`;
+        document.getElementById('zoomLevelBadge').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    // ==================== 8. CETAK / PDF ====================
+    function renderCetakPage() {
+        const folder = getActiveFolder();
+        document.getElementById('printDateHeading').textContent = `Tanggal : ${formatTanggalID(folder.date)}`;
+        const grid = document.getElementById('printSheetsGrid');
+        grid.innerHTML = folder.sheets.map(s => {
+            const t = (s.waktuStart && s.waktuEnd) ? `${s.waktuStart} - ${s.waktuEnd}` : '-';
+            return `
+                <table class="w-full text-[11px] border-collapse border border-slate-900">
+                    <thead>
+                        <tr class="bg-[#bae6fd] print-table-header font-extrabold">
+                            <th class="border border-slate-900 py-1 px-1 w-9 text-center">No</th>
+                            <th class="border border-slate-900 py-1 px-1.5 text-center">no plat kendaraan</th>
+                        </tr>
+                        <tr class="bg-[#bae6fd] print-table-header font-extrabold">
+                            <th class="border border-slate-900 py-1 px-1 text-center">waktu</th>
+                            <th class="border border-slate-900 py-1 px-1.5 text-center">${t}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${s.rows.map((p, i) => `
+                            <tr>
+                                <td class="border border-slate-900 py-0.5 text-center font-bold">${i + 1}</td>
+                                <td class="border border-slate-900 py-0.5 px-1.5 font-bold">${escapeHtml(p)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }).join('');
+    }
+
+    // ==================== 9. LAPORAN ====================
+    function renderLaporanPage() {
+        const folder = getActiveFolder();
+        document.getElementById('reportDateSubtitle').textContent = `Tanggal: ${formatTanggalID(folder.date)}`;
+        let totalUnits = 0;
+        let maxCount = 1;
+        const stats = folder.sheets.map((s, i) => {
+            const count = s.rows.filter(r => r && r.trim() !== '').length;
+            totalUnits += count;
+            if (count > maxCount) maxCount = count;
+            const time = (s.waktuStart && s.waktuEnd) ? `${s.waktuStart} - ${s.waktuEnd}` : 'Belum diisi';
+            return { label: `Lembar ${i + 1} (${time})`, count };
+        });
+
+        document.getElementById('repTotalSheets').textContent = folder.sheets.length;
+        document.getElementById('repTotalVehicles').textContent = totalUnits;
+
+        document.getElementById('reportBarChart').innerHTML = stats.map(st => {
+            const pct = Math.round((st.count / maxCount) * 100);
+            return `
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                        <span>${st.label}</span>
+                        <span>${st.count} unit</span>
+                    </div>
+                    <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-[#22c55e] to-[#15803d] rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+        renderDashboard();
+    });
+</script>
+</body>
+</html>
